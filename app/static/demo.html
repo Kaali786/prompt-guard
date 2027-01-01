@@ -384,6 +384,7 @@ footer {
   </div>
   <nav class="header-actions" aria-label="Account navigation">
     <a class="primary-link" href="/developer">Developer Login / Get API Key</a>
+    <a href="/admin">Main Admin</a>
   </nav>
 </header>
 
@@ -992,8 +993,8 @@ async function ask(mode, prompt, docs) {
 
       headers:{
         "Content-Type":"application/json",
-        ...((demoApiKey || $("demoApiKey")?.value.trim())
-          ? {"X-API-Key": demoApiKey || $("demoApiKey").value.trim()} : {})
+        ...((($("demoApiKey")?.value || "").trim())
+          ? {"X-API-Key": $("demoApiKey").value.trim()} : {})
       },
 
       body:JSON.stringify({
@@ -1044,8 +1045,8 @@ async function askAnalysis(prompt, docs) {
 
       headers:{
         "Content-Type":"application/json",
-        ...((demoApiKey || $("demoApiKey")?.value.trim())
-          ? {"X-API-Key": demoApiKey || $("demoApiKey").value.trim()} : {})
+        ...((($("demoApiKey")?.value || "").trim())
+          ? {"X-API-Key": $("demoApiKey").value.trim()} : {})
       },
 
       body:JSON.stringify({
