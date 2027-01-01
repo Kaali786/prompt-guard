@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>PromptGuard Developer Portal</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f3f6fa;color:#172536;font:15px/1.5 Arial,sans-serif}
+header{background:#14283f;color:#fff;padding:28px max(20px,calc((100% - 980px)/2))}
+main{max-width:980px;margin:28px auto;padding:0 18px}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:16px}
+.card{background:#fff;border:1px solid #dce4ed;border-radius:12px;padding:20px;box-shadow:0 4px 18px #1a2c4210}
+h1,h2,h3{margin-top:0}input{width:100%;padding:11px;margin:6px 0 12px;border:1px solid #bdc9d6;border-radius:7px;font:inherit}
+button{border:0;border-radius:7px;padding:10px 14px;background:#147d80;color:#fff;font-weight:700;cursor:pointer}
+button.secondary{background:#e8eef5;color:#20364d}.muted{color:#64748b;font-size:13px}.message{margin-top:12px;color:#087b69;overflow-wrap:anywhere}
+.key{padding:12px 0;border-bottom:1px solid #e8edf2;font-size:13px;overflow-wrap:anywhere}.key button{padding:6px 9px;font-size:12px;margin-top:6px}
+.hidden{display:none!important}.nav{color:#bde9e7;text-decoration:none;margin-left:14px}
+</style></head>
+<body>
+<header><h1>PromptGuard Developer Portal</h1><div>Register, generate, and revoke API keys for your integrations.
+<a class="nav" href="/demo">Open security demo</a></div></header>
+<main>
+<div id="auth" class="grid">
+<section class="card"><h2>Create account</h2>
+<input id="signupEmail" type="email" placeholder="Email address" autocomplete="email">
+<input id="signupPassword" type="password" placeholder="Password (10+ characters)" autocomplete="new-password">
+<button id="signup">Create account</button></section>
+<section class="card"><h2>Sign in</h2>
+<input id="loginEmail" type="email" placeholder="Email address" autocomplete="email">
+<input id="loginPassword" type="password" placeholder="Password" autocomplete="current-password">
+<button id="login">Sign in</button></section>
+</div>
+<section id="portal" class="card hidden">
+<div style="display:flex;justify-content:space-between;gap:12px;align-items:center;flex-wrap:wrap">
+<h2>API key management</h2><button class="secondary" id="logout">Sign out</button></div>
+<p class="muted">Full API keys are displayed only once. Store them securely. Usage analytics are managed privately by the PromptGuard administrator.</p>
+<input id="label" value="My LLM integration" maxlength="80" aria-label="API key label">
+<button id="create">Generate API key</button><div id="reveal" class="message"></div>
+<h3 style="margin-top:24px">Your keys</h3><div id="keys"></div>
+</section><div id="message" class="message" role="status"></div>
+</main>
+<script>
+const $=id=>document.getElementById(id);let token=localStorage.getItem("pg_session_token")||"";
+const headers=()=>({"Content-Type":"application/json","Authorization":"Bearer "+token});
+async function request(url,options={}){const r=await fetch(url,{...options,headers:{...headers(),...(options.headers||{})}});const d=await r.json().catch(()=>({}));if(!r.ok)throw Error(d.detail||d.error||"Request failed");return d}
+function msg(s,bad=false){$("message").textContent=s;$("message").style.color=bad?"#b42318":"#087b69"}
+function show(){ $("auth").classList.add("hidden");$("portal").classList.remove("hidden");loadKeys() }
+async function auth(kind){try{const email=$(kind+"Email").value.trim(),password=$(kind+"Password").value;const r=await fetch("/api/v1/auth/"+kind,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({email,password})});const d=await r.json();if(!r.ok)throw Error(d.detail||"Authentication failed");token=d.token;localStorage.setItem("pg_session_token",token);show();msg("Signed in as "+d.account.email)}catch(e){msg(e.message,true)}}
+async function loadKeys(){try{const rows=await request("/api/v1/keys");$("keys").textContent="";rows.forEach(k=>{const el=document.createElement("div");el.className="key";const t=document.createElement("strong");t.textContent=k.label+" · "+k.prefix+"…";const m=document.createElement("div");m.textContent=(k.revoked?"REVOKED":"ACTIVE")+" · Created "+new Date(k.created_at).toLocaleString();el.append(t,m);if(!k.revoked){const b=document.createElement("button");b.className="secondary";b.textContent="Revoke key";b.onclick=async()=>{if(!confirm("Revoke this key?"))return;try{await request("/api/v1/keys/"+k.id,{method:"DELETE"});loadKeys()}catch(e){msg(e.message,true)}};el.append(b)}$("keys").append(el)});if(!rows.length)$("keys").textContent="No keys created yet."}catch(e){msg(e.message,true)}}
+$("signup").onclick=()=>auth("signup");$("login").onclick=()=>auth("login");
+$("create").onclick=async()=>{try{const d=await request("/api/v1/keys",{method:"POST",body:JSON.stringify({label:$("label").value.trim()||"My integration"})});$("reveal").textContent="Copy and store this key now — it cannot be shown again: "+d.key;loadKeys()}catch(e){msg(e.message,true)}};
+$("logout").onclick=()=>{localStorage.removeItem("pg_session_token");token="";$("portal").classList.add("hidden");$("auth").classList.remove("hidden");$("reveal").textContent="";msg("Signed out")};
+if(token)request("/api/v1/auth/me").then(show).catch(()=>{localStorage.removeItem("pg_session_token");token=""});
+</script></body></html>

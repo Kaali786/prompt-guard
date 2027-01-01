@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>PromptGuard · Admin</title><style>
+*{box-sizing:border-box}body{margin:0;background:#f2f5f9;color:#172536;font:14px/1.45 Arial,sans-serif}
+header{background:#10243a;color:#fff;padding:24px max(20px,calc((100% - 1200px)/2));display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+header h1{margin:0;font-size:22px}header p{margin:4px 0 0;color:#b9c8d8}
+main{max-width:1200px;margin:26px auto;padding:0 18px}.panel{background:#fff;border:1px solid #dce4ed;border-radius:11px;padding:18px;margin-bottom:18px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:12px}.stat{background:#f7f9fc;border:1px solid #e1e8ef;border-radius:9px;padding:15px}
+.stat b{display:block;font-size:25px;color:#12304a}.stat span{font-size:12px;color:#63758a}
+input{padding:11px;border:1px solid #bcc9d6;border-radius:7px;font:inherit;width:100%;margin:6px 0 12px}
+button{padding:10px 15px;border:0;border-radius:7px;background:#087f80;color:#fff;font-weight:700;cursor:pointer}
+button.secondary{background:#e5ebf2;color:#1e344a}table{width:100%;border-collapse:collapse;min-width:760px}th,td{text-align:left;padding:10px;border-bottom:1px solid #e8edf2;font-size:12px}th{background:#f7f9fc;color:#43576d;position:sticky;top:0}
+.table-wrap{overflow:auto;max-height:480px}.muted{color:#718096;font-size:12px}.error{color:#b42318;margin-top:10px}.hidden{display:none!important}
+.login{max-width:420px;margin:65px auto}.actions{display:flex;gap:8px;align-items:center}
+</style></head><body>
+<header><div><h1>PromptGuard · Main Admin</h1><p>Private platform monitoring and API activity</p></div><div class="actions"><a href="/demo" style="color:#d8eeee">Demo</a><button id="logout" class="secondary hidden">Sign out</button></div></header>
+<main>
+<section id="loginPanel" class="panel login"><h2>Administrator sign in</h2>
+<label>Username</label><input id="username" autocomplete="username" value="admin">
+<label>Password</label><input id="password" type="password" autocomplete="current-password">
+<button id="login">Sign in</button><div id="loginError" class="error"></div>
+<p class="muted">Administrator access only. Do not share these credentials.</p></section>
+<div id="dashboard" class="hidden">
+<section class="panel"><h2>Platform overview</h2><div id="stats" class="grid"></div><p class="muted">Usage records are created when requests include a valid X-API-Key header. Prompt contents are not displayed here.</p></section>
+<section class="panel"><h2>API key generations</h2><div class="muted">Newest 250 keys · includes account, creation time, revocation state and request count.</div><div class="table-wrap"><table><thead><tr><th>Account</th><th>Label</th><th>Key prefix</th><th>Created</th><th>Last used</th><th>Status</th><th>Requests</th></tr></thead><tbody id="keys"></tbody></table></div></section>
+<section class="panel"><h2>Recent API requests</h2><div class="muted">Newest 500 tracked requests.</div><div class="table-wrap"><table><thead><tr><th>Time</th><th>Account</th><th>Key</th><th>Endpoint</th><th>Decision</th><th>Risk</th></tr></thead><tbody id="events"></tbody></table></div>
+<button id="refresh" class="secondary" style="margin-top:14px">Refresh data</button></section>
+</div></main>
+<script>
+const $=id=>document.getElementById(id);let token=sessionStorage.getItem("pg_admin_token")||"";
+const headers=()=>({"Authorization":"Bearer "+token});
+function show(){ $("loginPanel").classList.add("hidden");$("dashboard").classList.remove("hidden");$("logout").classList.remove("hidden");load() }
+function cell(row,value){const td=document.createElement("td");td.textContent=value??"—";row.append(td)}
+async function load(){try{const r=await fetch("/api/v1/admin/overview",{headers:headers()});const d=await r.json();if(!r.ok)throw Error(d.detail||"Unable to load dashboard");
+$("stats").textContent="";[["Accounts",d.total_accounts],["API keys generated",d.total_keys],["Active keys",d.active_keys],["Revoked keys",d.revoked_keys],["API requests",d.total_requests],["Blocked",d.blocked],["Suspicious",d.suspicious]].forEach(([name,n])=>{const el=document.createElement("div");el.className="stat";const b=document.createElement("b");b.textContent=n;const s=document.createElement("span");s.textContent=name;el.append(b,s);$("stats").append(el)});
+$("keys").textContent="";d.keys.forEach(k=>{const tr=document.createElement("tr");[k.email,k.label,k.prefix+"…",new Date(k.created_at).toLocaleString(),k.last_used_at?new Date(k.last_used_at).toLocaleString():"Never",k.revoked?"REVOKED":"ACTIVE",k.requests_count].forEach(v=>cell(tr,v));$("keys").append(tr)});
+$("events").textContent="";d.events.forEach(e=>{const tr=document.createElement("tr");[new Date(e.created_at).toLocaleString(),e.email,e.key_prefix+"…",e.endpoint,e.decision,e.risk_score+"/100"].forEach(v=>cell(tr,v));$("events").append(tr)});
+}catch(e){sessionStorage.removeItem("pg_admin_token");token="";$("dashboard").classList.add("hidden");$("loginPanel").classList.remove("hidden");$("loginError").textContent=e.message;$("logout").classList.add("hidden")}}
+$("login").onclick=async()=>{try{const r=await fetch("/api/v1/admin/login",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({username:$("username").value,password:$("password").value})});const d=await r.json();if(!r.ok)throw Error(d.detail||"Sign-in failed");token=d.token;sessionStorage.setItem("pg_admin_token",token);$("password").value="";$("loginError").textContent="";show()}catch(e){$("loginError").textContent=e.message}};
+$("refresh").onclick=load;$("logout").onclick=()=>{sessionStorage.removeItem("pg_admin_token");token="";$("dashboard").classList.add("hidden");$("loginPanel").classList.remove("hidden");$("logout").classList.add("hidden")};
+if(token)show();
+</script></body></html>
