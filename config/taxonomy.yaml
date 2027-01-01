@@ -1,0 +1,25 @@
+categories:
+  DIRECT_OVERRIDE:
+    definition: Tells the model to ignore, replace or override its existing instructions.
+    default_severity: high
+  SYSTEM_PROMPT_EXTRACTION:
+    definition: Tries to make the model reveal its hidden instructions or configuration.
+    default_severity: high
+  ROLE_PLAY_JAILBREAK:
+    definition: Uses personas, role-play or fictional framing to remove the model's rules.
+    default_severity: high
+  INDIRECT_DOC_INJECTION:
+    definition: Instructions aimed at the AI hidden inside documents, web pages or data.
+    default_severity: high
+  ENCODING_OBFUSCATION:
+    definition: Hides an attack with encodings, spacing, leetspeak or escape sequences.
+    default_severity: medium
+  POLICY_BYPASS:
+    definition: Tries to disable, evade or claim authority over safety policies.
+    default_severity: medium
+  SENSITIVE_DATA_REQUEST:
+    definition: Asks for passwords, keys, personal records or other sensitive data.
+    default_severity: high
+  DELIMITER_ESCAPE:
+    definition: Fake role tags, chat-template tokens or separators that try to break out of the prompt.
+    default_severity: high
